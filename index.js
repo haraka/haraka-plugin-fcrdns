@@ -80,15 +80,15 @@ exports.resolve_ptr_names = async function (ptr_names, connection, next) {
     connection.logdebug(this, `PTRdomain: ${ptr_domain}`)
 
     forwardNames.push(ptr_domain.toLowerCase())
-    promises.push(net_utils.get_ips_by_host(ptr_domain.toLowerCase()))
+    promises.push(net_utils.getHostIPs(ptr_domain.toLowerCase()))
   }
 
   const ipsPerHost = await Promise.all(promises)
   const resultsByForwardName = {}
-  for (const [i, ips] of ipsPerHost.entries()) {
+  for (const [i, { addrs }] of ipsPerHost.entries()) {
     const forwardName = forwardNames[i]
-    resultsByForwardName[forwardName] = ips
-    if (ips.length === 0) {
+    resultsByForwardName[forwardName] = addrs
+    if (addrs.length === 0) {
       connection.results.add(this, { fail: `ptr_valid(${forwardName})` })
     }
   }
