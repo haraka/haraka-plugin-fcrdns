@@ -4,6 +4,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ### Unreleased
 
+- refactor: use net-utils.getHostIPs
+
 ### [1.2.1] - 2026-05-29
 
 - fix: populate `invalid_tlds` with the offending PTR name (was always empty)

@@ -218,8 +218,8 @@ describe('fcrdns: dns & ptr resolution', () => {
     })
 
     it('records fail when forward lookup returns no IPs', async () => {
-      const origGetIps = net_utils.get_ips_by_host
-      net_utils.get_ips_by_host = async () => []
+      const origGetHostIPs = net_utils.getHostIPs
+      net_utils.getHostIPs = async () => ({ addrs: [], errors: [] })
       try {
         await this.plugin.resolve_ptr_names(
           ['mail.example.com'],
@@ -227,7 +227,7 @@ describe('fcrdns: dns & ptr resolution', () => {
           () => {},
         )
       } finally {
-        net_utils.get_ips_by_host = origGetIps
+        net_utils.getHostIPs = origGetHostIPs
       }
       assertResult(this.connection, this.plugin, 'fail', /ptr_valid/)
     })
