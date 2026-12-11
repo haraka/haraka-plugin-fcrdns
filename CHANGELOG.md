@@ -4,6 +4,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ### Unreleased
 
+### [2.0.1] - 2026-12-11
+
+- fix: static rDNS check skips the org domain
+- fix: static rDNS check sees every subdomain label
+- fix: add iprev permerror/temperror on PTR errors
+- fix: no IPv4 network match for IPv6 clients
+- fix(handle_ptr_error): tolerate a null err
+- chore: add .DS_Store to .gitignore
+
 ### [2.0.0] - 2026-12-11
 
 - change: convert to ESM, require Node 24+
@@ -93,3 +102,4 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 [1.2.0]: https://github.com/haraka/haraka-plugin-fcrdns/releases/tag/v1.2.0
 [1.2.1]: https://github.com/haraka/haraka-plugin-fcrdns/releases/tag/v1.2.1
 [2.0.0]: https://github.com/haraka/haraka-plugin-fcrdns/releases/tag/v2.0.0
+[2.0.1]: https://github.com/haraka/haraka-plugin-fcrdns/releases/tag/v2.0.1

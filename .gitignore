@@ -38,3 +38,5 @@ jspm_packages
 
 package-lock.json
 /types/
+
+.DS_Store

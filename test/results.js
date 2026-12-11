@@ -38,6 +38,14 @@ describe('fcrdns: results & headers', () => {
 
       assert.equal(result, false)
     })
+
+    it('iprev=temperror when the PTR lookup errors', () => {
+      const iprev = []
+      t.connection.auth_results = (r) => iprev.push(r)
+      t.connection.results.add(t.plugin, { err: 'ESERVFAIL' })
+      t.plugin.save_auth_results(t.connection)
+      assert.deepEqual(iprev, ['iprev=temperror'])
+    })
   })
 
   describe('add_message_headers', () => {
