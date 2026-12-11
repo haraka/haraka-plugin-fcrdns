@@ -1,17 +1,12 @@
-'use strict'
+import dns from 'node:dns'
+import net from 'node:net'
 
-// built in node modules
-const dns = require('node:dns')
-const net = require('node:net')
+import * as net_utils from '@haraka/net-utils'
+import * as tlds from '@haraka/tld'
 
-const { Resolver } = require('node:dns').promises
-const resolver = new Resolver()
+const resolver = new dns.promises.Resolver()
 
-// NPM modules
-const net_utils = require('haraka-net-utils')
-const tlds = require('haraka-tld')
-
-exports.register = function () {
+export function register() {
   this.load_fcrdns_ini()
 
   this.register_hook('connect_init', 'initialize_fcrdns')
@@ -19,9 +14,8 @@ exports.register = function () {
   this.register_hook('data', 'add_message_headers')
 }
 
-exports.load_fcrdns_ini = function () {
-  const plugin = this
-  plugin.cfg = plugin.config.get(
+export function load_fcrdns_ini() {
+  this.cfg = this.config.get(
     'fcrdns.ini',
     {
       booleans: [
@@ -31,17 +25,17 @@ exports.load_fcrdns_ini = function () {
         '-reject.generic_rdns',
       ],
     },
-    function () {
-      plugin.load_fcrdns_ini()
+    () => {
+      this.load_fcrdns_ini()
     },
   )
 
-  if (isNaN(plugin.cfg.main.timeout)) {
-    plugin.cfg.main.timeout = (plugin.timeout || 30) - 1 || 29
+  if (isNaN(this.cfg.main.timeout)) {
+    this.cfg.main.timeout = (this.timeout || 30) - 1 || 29
   }
 }
 
-exports.initialize_fcrdns = function (next, connection) {
+export function initialize_fcrdns(next, connection) {
   // always init, so results.get is deterministic
   connection.results.add(this, {
     fcrdns: [], // PTR host names that resolve to this IP
@@ -58,13 +52,18 @@ exports.initialize_fcrdns = function (next, connection) {
   next()
 }
 
-exports.resolve_ptr_names = async function (ptr_names, connection, next) {
-  // Fetch A & AAAA records for each PTR host name
+/**
+ * Looks up the A and AAAA records of each PTR name, then checks them for FCrDNS.
+ * @param {string[]} ptr_names
+ * @param {any} connection
+ * @param {(code?: number, msg?: string) => void} next
+ * @returns {Promise<void>}
+ */
+export async function resolve_ptr_names(ptr_names, connection, next) {
   const promises = []
   const forwardNames = []
 
   for (const ptr_domain of ptr_names) {
-    // Make sure TLD is valid
     if (!tlds.get_organizational_domain(ptr_domain.toLowerCase())) {
       connection.results.add(this, { fail: `valid_tld(${ptr_domain})` })
       connection.results.push(this, { invalid_tlds: ptr_domain })
@@ -97,7 +96,7 @@ exports.resolve_ptr_names = async function (ptr_names, connection, next) {
   return this.check_fcrdns(connection, resultsByForwardName, next)
 }
 
-exports.do_dns_lookups = async function (next, connection) {
+export async function do_dns_lookups(next, connection) {
   if (connection.remote.is_private) {
     connection.results.add(this, { skip: 'private_ip' })
     return next()
@@ -136,7 +135,7 @@ exports.do_dns_lookups = async function (next, connection) {
   }
 }
 
-exports.add_message_headers = function (next, connection) {
+export function add_message_headers(next, connection) {
   const txn = connection.transaction
 
   txn.remove_header('X-Haraka-FCrDNS')
@@ -157,7 +156,13 @@ exports.add_message_headers = function (next, connection) {
   next()
 }
 
-exports.handle_ptr_error = function (connection, err, next) {
+/**
+ * @param {any} connection
+ * @param {NodeJS.ErrnoException} err from the PTR lookup
+ * @param {(code?: number, msg?: string) => void} next
+ * @returns {void}
+ */
+export function handle_ptr_error(connection, err, next) {
   const rip = connection.remote.ip
   const errorCode = err?.code || 'unknown'
 
@@ -179,14 +184,18 @@ exports.handle_ptr_error = function (connection, err, next) {
   next(DENYSOFT, `client [${rip}] rDNS lookup error (${errorCode})`)
 }
 
-exports.check_fcrdns = function (connection, results, next) {
+/**
+ * @param {any} connection
+ * @param {Record<string, string[]>} results each PTR name and its IPs
+ * @param {(code?: number, msg?: string) => void} next
+ * @returns {void}
+ */
+export function check_fcrdns(connection, results, next) {
   let last_domain
   for (const [fdom, ips] of Object.entries(results)) {
-    // mail.example.com
     if (!fdom) continue
-    const org_domain = tlds.get_organizational_domain(fdom) // example.com
+    const org_domain = tlds.get_organizational_domain(fdom)
 
-    // Multiple domains?
     if (last_domain && last_domain !== org_domain) {
       connection.results.add(this, { ptr_multidomain: true })
     } else {
@@ -229,7 +238,13 @@ exports.check_fcrdns = function (connection, results, next) {
   next()
 }
 
-exports.ptr_compare = function (ip_list, connection, domain) {
+/**
+ * @param {string[]} ip_list the IPs a PTR name resolves to
+ * @param {any} connection
+ * @param {string} domain the PTR name
+ * @returns {boolean} the remote IP, or its IPv4 network, is in ip_list
+ */
+export function ptr_compare(ip_list, connection, domain) {
   if (!ip_list || !ip_list.length) return false
 
   if (ip_list.includes(connection.remote.ip)) {
@@ -254,7 +269,12 @@ exports.ptr_compare = function (ip_list, connection, domain) {
   return false
 }
 
-exports.save_auth_results = function (connection) {
+/**
+ * Adds the iprev Authentication-Results entry.
+ * @param {any} connection
+ * @returns {boolean | undefined} iprev passed, or undefined without results
+ */
+export function save_auth_results(connection) {
   const r = connection.results.get('fcrdns')
   if (!r) return
 
@@ -274,7 +294,12 @@ exports.save_auth_results = function (connection) {
   return false
 }
 
-exports.is_generic_rdns = function (connection, domain) {
+/**
+ * @param {any} connection
+ * @param {string | null | undefined} domain a PTR name
+ * @returns {boolean} domain embeds the remote IP and isn't a static range
+ */
+export function is_generic_rdns(connection, domain) {
   if (!domain) return false
 
   if (!net_utils.is_ip_in_str(connection.remote.ip, domain)) {
@@ -307,7 +332,11 @@ function hostNamesAsStr(list) {
   return list.join(',')
 }
 
-exports.log_summary = function (connection) {
+/**
+ * @param {any} connection
+ * @returns {void}
+ */
+export function log_summary(connection) {
   if (!connection) return // connection went away
   const r = connection.results.get('fcrdns')
   if (!r) return
@@ -322,7 +351,10 @@ exports.log_summary = function (connection) {
   )
 }
 
-exports.is_whitelisted = function (connection) {
-  // allow rdns_acccess whitelist to override
+/**
+ * @param {any} connection
+ * @returns {boolean} rdns_access whitelisted the connection
+ */
+export function is_whitelisted(connection) {
   return connection.notes.rdns_access === 'white'
 }
