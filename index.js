@@ -166,17 +166,19 @@ export function handle_ptr_error(connection, err, next) {
   const rip = connection.remote.ip
   const errorCode = err?.code || 'unknown'
 
-  switch (err.code) {
+  switch (errorCode) {
     case dns.NOTFOUND:
     case dns.NXDOMAIN:
     case dns.NODATA:
       connection.results.add(this, { fail: 'has_rdns', emit: true })
+      this.save_auth_results(connection)
       if (!this.cfg.reject.no_rdns) return next()
       if (this.is_whitelisted(connection)) return next()
       return next(DENY, `client [${rip}] rejected; no rDNS`)
   }
 
   connection.results.add(this, { err: errorCode })
+  this.save_auth_results(connection)
 
   if (!this.cfg.reject.no_rdns) return next()
   if (this.is_whitelisted(connection)) return next()
@@ -255,6 +257,7 @@ export function ptr_compare(ip_list, connection, domain) {
 
   const ip_list_v4 = ip_list.filter(net.isIPv4)
   if (
+    net.isIPv4(connection.remote.ip) &&
     ip_list_v4.length &&
     net_utils.same_ipv4_network(connection.remote.ip, ip_list_v4)
   ) {
@@ -282,12 +285,12 @@ export function save_auth_results(connection) {
     connection.auth_results('iprev=pass')
     return true
   }
-  if (!r.has_rdns) {
-    connection.auth_results('iprev=permerror')
-    return false
-  }
   if (r.err?.length) {
     connection.auth_results('iprev=temperror')
+    return false
+  }
+  if (!r.has_rdns) {
+    connection.auth_results('iprev=permerror')
     return false
   }
   connection.auth_results('iprev=fail')
@@ -315,8 +318,8 @@ export function is_generic_rdns(connection, domain) {
     return false
   }
 
-  const host_part = domain.split('.').slice(0, orgDom.split('.').length + 1)
-  if (/(?:static|business)/.test(host_part)) {
+  const subdomain = domain.slice(0, -(orgDom.length + 1))
+  if (/(?:static|business)/.test(subdomain)) {
     // Allow some obvious generic but static ranges
     // EHLO/HELO checks will still catch out hosts that use generic rDNS there
     connection.loginfo(this, 'allowing generic static rDNS')

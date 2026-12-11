@@ -21,6 +21,8 @@ describe('fcrdns: validation', () => {
       ['188.34.255.136', 'dsl-188-34-255-136.asretelecom.net', true],
       ['76.121.96.159', 'c-76-121-96-159.hsd1.wa.comcast.net', true],
       ['76.121.96.159', 'c-76-121-96-159.business.wa.comcast.net', false],
+      ['76.121.96.159', 'c-76-121-96-159.a.b.static.isp.example.com', false],
+      ['76.121.96.159', 'c-76-121-96-159.staticnet.com', true],
       ['192.168.1.1', null, false],
       ['192.168.1.1', 'com', false],
       ['192.168.1.1', '', false],
@@ -59,6 +61,16 @@ describe('fcrdns: validation', () => {
         true,
         t.plugin.ptr_compare(iplist, t.connection, 'foo.example.com'),
       )
+    })
+
+    it('IPv6 remote skips the IPv4 network match', (tc) => {
+      const errors = tc.mock.method(console, 'error', () => {})
+      t.connection.remote.ip = '2001:db8::1'
+      assert.equal(
+        false,
+        t.plugin.ptr_compare(['10.1.1.2'], t.connection, 'foo.example.com'),
+      )
+      assert.equal(errors.mock.callCount(), 0)
     })
 
     it('exact match passes and registers results', () => {

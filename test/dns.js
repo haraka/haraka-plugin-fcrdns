@@ -247,6 +247,28 @@ describe('fcrdns: dns & ptr resolution', () => {
       assert.equal(res.err, 'ETIMEOUT')
     })
 
+    for (const [code, expected] of [
+      [dns.NOTFOUND, 'iprev=permerror'],
+      [dns.SERVFAIL, 'iprev=temperror'],
+    ]) {
+      it(`${code} adds ${expected}`, () => {
+        const iprev = []
+        t.connection.auth_results = (r) => iprev.push(r)
+        const err = new Error('test')
+        err.code = code
+        t.plugin.handle_ptr_error(t.connection, err, () => {})
+        assert.deepEqual(iprev, [expected])
+      })
+    }
+
+    it('null err is an unknown error', () => {
+      t.plugin.cfg.reject.no_rdns = true
+      t.plugin.handle_ptr_error(t.connection, null, (rc, msg) => {
+        assert.equal(rc, constants.DENYSOFT)
+        assert.match(msg, /unknown/)
+      })
+    })
+
     it('denies no-rdns when configured', () => {
       t.plugin.cfg.reject.no_rdns = true
 
